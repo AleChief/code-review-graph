@@ -151,11 +151,11 @@ class TestRunPostProcessing:
         path = tmp_path / file_name
         path.write_text(source, encoding="utf-8")
         nodes, edges = CodeParser().parse_file(path)
-        self.store.store_file_nodes_edges(str(path), nodes, edges)
+        self.store.store_file_nodes_edges(path.as_posix(), nodes, edges)
 
         run_post_processing(self.store)
 
-        assert _get_signature(self.store, f"{path}::{name}") == expected
+        assert _get_signature(self.store, f"{path.as_posix()}::{name}") == expected
 
     def test_class_signature_format(self):
         run_post_processing(self.store)
