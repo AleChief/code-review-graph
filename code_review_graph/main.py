@@ -1569,7 +1569,8 @@ async def cross_repo_search_tool(
     Runs hybrid search on each searched repo's graph database and interleaves
     results by repository-local rank. Equal ranks follow registry order, and up
     to ``limit`` results per searched repo may be returned. Register repos first
-    with the CLI 'register' command.
+    with the CLI 'register' command. Repos whose graph is missing or unreadable are
+    listed in ``not_searched``.
 
     Args:
         query: Search string to match against node names.

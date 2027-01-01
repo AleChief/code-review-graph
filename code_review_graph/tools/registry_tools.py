@@ -159,9 +159,10 @@ def cross_repo_search_func(
 
     Returns:
         Combined search results from the searched repos, plus ``total``
-        and ``truncated``. When ``repos`` was given, also ``unknown`` and
-        ``ambiguous`` with their ``*_total`` counts, both bounded like every
-        other list in a response.
+        and ``truncated``. Repos that could not be searched are listed with
+        the reason in ``not_searched``, and counted in the summary. When
+        ``repos`` was given, also ``unknown`` and ``ambiguous`` with their
+        ``*_total`` counts, both bounded like every other list in a response.
     """
     from ..registry import Registry
 
@@ -222,16 +223,22 @@ def cross_repo_search_func(
 
         ranked_results: list[tuple[int, int, dict[str, Any]]] = []
         searched_repos: list[str] = []
+        # A repository that could not be searched is named: left out, it reads
+        # like one that was searched and had no match.
+        not_searched: list[dict[str, str]] = []
 
         for repo_index, repo_entry in enumerate(selected):
             repo_path = Path(repo_entry["path"])
+            alias = repo_entry.get("alias", repo_path.name)
             try:
                 db_path = get_db_path(repo_path)
             except DataFolderError as exc:
                 # One repository's unsafe data folder must not stop the rest.
                 logger.warning("Search skipped %s: %s", repo_path, exc)
+                not_searched.append({"repo": alias, "reason": "unusable data folder"})
                 continue
             if not db_path.exists():
+                not_searched.append({"repo": alias, "reason": "no graph, run build"})
                 continue
 
             try:
@@ -240,7 +247,6 @@ def cross_repo_search_func(
                     results = hybrid_search(
                         store, query, kind=kind, limit=limit
                     )
-                    alias = repo_entry.get("alias", repo_path.name)
                     for local_rank, r in enumerate(results):
                         r["repo"] = alias
                         r["repo_path"] = str(repo_path)
@@ -252,6 +258,7 @@ def cross_repo_search_func(
                 logger.warning(
                     "Search failed for %s: %s", repo_path, exc
                 )
+                not_searched.append({"repo": alias, "reason": "graph could not be read"})
 
         # Scores from different search paths are not comparable across repos.
         # Merge by each repo's local rank and use registry order as a stable tie-breaker.
@@ -270,6 +277,8 @@ def cross_repo_search_func(
             notes += f"; {unknown_total} name(s) matched no repository"
         if ambiguous_total:
             notes += f"; {ambiguous_total} name(s) matched several"
+        if not_searched:
+            notes += f"; {len(not_searched)} repo(s) could not be searched"
 
         response = {
             "status": "ok",
@@ -284,6 +293,12 @@ def cross_repo_search_func(
             "truncated": truncated,
             "repos_searched": searched_repos,
         }
+        if not_searched:
+            shown, _, _ = _bounded(not_searched, _MAX_ECHOED_NAMES, _MAX_ECHOED_NAMES)
+            response["not_searched"] = [
+                {**row, "repo": _sanitize_name(row["repo"])} for row in shown
+            ]
+            response["not_searched_total"] = len(not_searched)
         if repos:
             response["unknown"] = unknown_shown
             response["unknown_total"] = unknown_total
