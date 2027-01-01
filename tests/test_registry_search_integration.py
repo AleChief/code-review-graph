@@ -124,3 +124,35 @@ def test_global_result_ceiling_is_honest_with_real_rows(tmp_path, registry):
     assert len(result["results"]) == 100
     assert len({row["qualified_name"] for row in result["results"]}) == 100
     assert result["truncated"] is True
+
+
+def test_repos_that_cannot_be_searched_are_named(tmp_path, registry):
+    """A missing or damaged graph is not the same answer as "no match"."""
+    indexed_repo(tmp_path / "good", registry, alias="good")
+    damaged = indexed_repo(tmp_path / "damaged", registry, alias="damaged")
+    (damaged / ".code-review-graph" / "graph.db").write_bytes(b"not a database")
+    unbuilt = indexed_repo(tmp_path / "unbuilt", registry, alias="unbuilt")
+    (unbuilt / ".code-review-graph" / "graph.db").unlink()
+
+    result = cross_repo_search_func("lookup", kind="Function")
+
+    assert result["status"] == "ok"
+    assert result["repos_searched"] == ["good"]
+    assert [row["repo"] for row in result["results"]] == ["good"]
+    assert result["not_searched"] == [
+        {"repo": "damaged", "reason": "graph could not be read"},
+        {"repo": "unbuilt", "reason": "no graph, run build"},
+    ]
+    assert result["not_searched_total"] == 2
+    assert "2 repo(s) could not be searched" in result["summary"]
+
+    only = cross_repo_search_func("lookup", repos=["damaged"])
+    assert only["repos_searched"] == []
+    assert [row["repo"] for row in only["not_searched"]] == ["damaged"]
+
+
+def test_a_search_of_every_repo_reports_nothing_missing(tmp_path, registry):
+    indexed_repo(tmp_path / "one", registry, alias="one")
+    result = cross_repo_search_func("lookup")
+    assert "not_searched" not in result
+    assert "could not be searched" not in result["summary"]
