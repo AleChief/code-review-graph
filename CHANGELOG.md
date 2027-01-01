@@ -155,6 +155,9 @@
 - With an explicit `changed_files` list, `detect_changes_tool` and
   `get_minimal_context_tool` no longer score edits and deletions from other
   files in the same working tree.
+- `cross_repo_search_tool` names the repositories it could not search, because
+  they have no graph or it cannot be read, in `not_searched` and in the
+  summary. They used to be left out without a word, as if they had no match.
 - Change reviews now keep edits with the right file when Git quotes a name
   with a space, such as `café menu.py`, or when edited lines look like Git
   diff headers.

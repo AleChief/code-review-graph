@@ -1243,6 +1243,11 @@ are capped at 20 entries; `unknown_total` / `ambiguous_total` and
 `unknown_truncated` / `ambiguous_truncated` report the real counts, and the
 summary reports the counts rather than echoing the names.
 
+A repository with no graph, or with one that cannot be read, is listed with the
+reason in `not_searched` (at most 20 entries, `not_searched_total` has the real
+count) and counted in the summary. Without that field every repository was
+searched.
+
 ## Result Bounds
 
 Every tool that returns a list is bounded, so one MCP response cannot fill a
